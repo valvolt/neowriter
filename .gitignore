@@ -8,3 +8,4 @@ data_test/
 .env
 temp/
 test-results/
+graphify-out/

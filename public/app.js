@@ -3515,6 +3515,12 @@
     } else {
       document.body.classList.remove('mobile-tab-files', 'mobile-tab-write', 'mobile-tab-preview');
       document.querySelectorAll('.mobile-tab-btn').forEach(function(b) { b.classList.remove('active'); });
+      if (window.innerWidth > 900) {
+        var menuEl = document.getElementById('menu');
+        var editorPaneEl = document.getElementById('editor-pane');
+        if (menuEl) menuEl.style.height = '';
+        if (editorPaneEl) { editorPaneEl.style.height = ''; editorPaneEl.style.flex = ''; }
+      }
     }
   });
 
@@ -3608,55 +3614,76 @@
   if (!resizeMenu || !resizeEditor) return;
 
   let activeHandle = null;
-  let startX = 0;
-  let startMenuWidth = 0;
-  let startEditorWidth = 0;
-  let startRenderWidth = 0;
+  let startX = 0, startY = 0;
+  let startMenuWidth = 0, startEditorWidth = 0, startRenderWidth = 0;
+  let startMenuHeight = 0, startEditorHeight = 0;
 
-  function onMouseDown(handle) {
-    return function(e) {
-      activeHandle = handle;
-      startX = e.clientX;
+  function isStacked() { return window.innerWidth <= 900; }
+
+  function beginResize(handle, clientX, clientY) {
+    activeHandle = handle;
+    if (isStacked()) {
+      startY = clientY;
+      startMenuHeight = menu.getBoundingClientRect().height;
+      startEditorHeight = editorPane.getBoundingClientRect().height;
+      document.body.style.cursor = 'row-resize';
+    } else {
+      startX = clientX;
       startMenuWidth = menu.getBoundingClientRect().width;
       startEditorWidth = editorPane.getBoundingClientRect().width;
       startRenderWidth = renderPane.getBoundingClientRect().width;
-      handle.classList.add('active');
       document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
-      document.body.style.webkitUserSelect = 'none';
-      e.preventDefault();
-    };
+    }
+    handle.classList.add('active');
+    document.body.style.userSelect = 'none';
+    document.body.style.webkitUserSelect = 'none';
   }
 
-  resizeMenu.addEventListener('mousedown', onMouseDown(resizeMenu));
-  resizeEditor.addEventListener('mousedown', onMouseDown(resizeEditor));
-
-  document.addEventListener('mousemove', function(e) {
+  function doResize(clientX, clientY) {
     if (!activeHandle) return;
-    const dx = e.clientX - startX;
-
-    if (activeHandle === resizeMenu) {
-      const newWidth = Math.max(120, Math.min(startMenuWidth + dx, window.innerWidth * 0.4));
-      menu.style.width = newWidth + 'px';
-    } else if (activeHandle === resizeEditor) {
-      const newEditorWidth = startEditorWidth + dx;
-      const newRenderWidth = startRenderWidth - dx;
-      if (newEditorWidth >= 100 && newRenderWidth >= 100) {
+    if (isStacked()) {
+      const dy = clientY - startY;
+      if (activeHandle === resizeMenu) {
+        menu.style.height = Math.max(80, startMenuHeight + dy) + 'px';
+      } else if (activeHandle === resizeEditor) {
         editorPane.style.flex = 'none';
-        renderPane.style.flex = 'none';
-        editorPane.style.width = newEditorWidth + 'px';
-        renderPane.style.width = newRenderWidth + 'px';
+        editorPane.style.height = Math.max(80, startEditorHeight + dy) + 'px';
+      }
+    } else {
+      const dx = clientX - startX;
+      if (activeHandle === resizeMenu) {
+        const newWidth = Math.max(120, Math.min(startMenuWidth + dx, window.innerWidth * 0.4));
+        menu.style.width = newWidth + 'px';
+      } else if (activeHandle === resizeEditor) {
+        const newEditorWidth = startEditorWidth + dx;
+        const newRenderWidth = startRenderWidth - dx;
+        if (newEditorWidth >= 100 && newRenderWidth >= 100) {
+          editorPane.style.flex = 'none';
+          renderPane.style.flex = 'none';
+          editorPane.style.width = newEditorWidth + 'px';
+          renderPane.style.width = newRenderWidth + 'px';
+        }
       }
     }
-  });
+  }
 
-  document.addEventListener('mouseup', function() {
-    if (activeHandle) {
-      activeHandle.classList.remove('active');
-      activeHandle = null;
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      document.body.style.webkitUserSelect = '';
-    }
-  });
+  function endResize() {
+    if (!activeHandle) return;
+    activeHandle.classList.remove('active');
+    activeHandle = null;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    document.body.style.webkitUserSelect = '';
+  }
+
+  resizeMenu.addEventListener('mousedown', e => { beginResize(resizeMenu, e.clientX, e.clientY); e.preventDefault(); });
+  resizeEditor.addEventListener('mousedown', e => { beginResize(resizeEditor, e.clientX, e.clientY); e.preventDefault(); });
+  document.addEventListener('mousemove', e => { if (activeHandle) doResize(e.clientX, e.clientY); });
+  document.addEventListener('mouseup', endResize);
+
+  resizeMenu.addEventListener('touchstart', e => { const t = e.touches[0]; beginResize(resizeMenu, t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+  resizeEditor.addEventListener('touchstart', e => { const t = e.touches[0]; beginResize(resizeEditor, t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (activeHandle) { const t = e.touches[0]; doResize(t.clientX, t.clientY); e.preventDefault(); } }, { passive: false });
+  document.addEventListener('touchend', endResize);
+  document.addEventListener('touchcancel', endResize);
 })();

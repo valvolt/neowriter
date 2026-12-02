@@ -667,6 +667,18 @@ mark {
   #menu{width:100%; order:0}
   #editor-pane,#render-pane{max-width:100%;}
   #editor{min-height:200px}
+  /* Stacked layout: handles become horizontal row-resize bars */
+  .resize-handle{
+    width:100%;
+    height:6px;
+    cursor:row-resize;
+  }
+  .resize-handle::after{
+    top:2px;
+    left:0;
+    width:100%;
+    height:2px;
+  }
 }
 
 /* Mobile bottom nav: hidden on desktop */
