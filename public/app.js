@@ -2937,6 +2937,54 @@
     showContextMenu(ev.clientX, ev.clientY);
   });
 
+  // --- Clipboard image paste ---
+  editor.addEventListener('paste', async (ev) => {
+    if (editor.disabled || !currentStoryId) return;
+    const items = ev.clipboardData && ev.clipboardData.items;
+    if (!items) return;
+
+    let imageItem = null;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) { imageItem = items[i]; break; }
+    }
+    if (!imageItem) return; // not an image — let default text paste proceed
+
+    ev.preventDefault();
+
+    const mimeToExt = {
+      'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif',
+      'image/webp': '.webp', 'image/bmp': '.bmp', 'image/svg+xml': '.svg',
+      'image/avif': '.avif', 'image/tiff': '.tiff',
+    };
+    const ext = mimeToExt[imageItem.type] || '.png';
+
+    // Capture cursor position before async work displaces focus
+    const cursorPos = getEditorCursorOffset();
+
+    // Find next available picture-N name
+    let filename;
+    try {
+      const listRes = await api(`/api/story/${currentStoryId}/pictures`);
+      const existing = new Set((listRes.files || []).map(f => f.toLowerCase()));
+      let n = 1;
+      while (existing.has(`picture-${n}${ext}`)) n++;
+      filename = `picture-${n}${ext}`;
+    } catch (_) {
+      filename = `picture-1${ext}`;
+    }
+
+    const blob = imageItem.getAsFile();
+    if (!blob) return;
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const base64 = reader.result.split(',')[1];
+      pictureInsertRange = { start: cursorPos, end: cursorPos };
+      await uploadPictureData(filename, base64);
+    };
+    reader.readAsDataURL(blob);
+  });
+
   document.addEventListener('click', (ev) => {
     if (!contextMenu.contains(ev.target)) {
       hideContextMenu();

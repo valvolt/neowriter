@@ -695,6 +695,22 @@ app.get('/api/story/:id/pictures/:filename', async (req, res) => {
   }
 });
 
+// List picture filenames in a story
+app.get('/api/story/:id/pictures', async (req, res) => {
+  const id = req.params.id;
+  try {
+    const username = getUsername(req);
+    const meta = await readMeta(username);
+    if (!meta.find(m => m.id === id)) return res.status(404).json({ error: 'story not found' });
+    const picturesDir = path.join(storyDir(username, id), 'pictures');
+    let files = [];
+    try { files = await fs.readdir(picturesDir); } catch (_) { /* dir not created yet */ }
+    res.json({ files });
+  } catch (e) {
+    res.status(500).json({ error: 'failed to list pictures' });
+  }
+});
+
 // Check if picture exists (HEAD-like check via query)
 app.get('/api/story/:id/pictures/:filename/exists', async (req, res) => {
   const id = req.params.id;
